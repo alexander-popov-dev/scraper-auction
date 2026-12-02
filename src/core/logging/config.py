@@ -7,7 +7,7 @@ from src.core.settings import get_settings
 
 
 CONSOLE_FORMAT = (
-    "<green>{time:YYYY-MM-DD HH:mm:ss:ms}</green> | "
+    "<green>{time:YYYY-MM-DD HH:mm:ss:ms <24}</green> | "
     "<level>{level: <8}</level> | "
     "<green>{extra[platform]: <8}</green> | "
     "<cyan>{extra[component]: <25}</cyan> | "
