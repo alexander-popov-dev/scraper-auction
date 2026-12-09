@@ -1,5 +1,7 @@
-from src.database.redis.repositories.base_auth import BaseAuthRepository
+from src.platforms.core.auth.base_auth import BaseAuthRepository
 
 
 class TiltAuthRepository(BaseAuthRepository):
+    """Store Tilt tokens under the ``tilt:`` key prefix."""
+
     __prefix__ = "tilt"

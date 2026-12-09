@@ -6,7 +6,7 @@ from src.core.settings import BaseProjectSettings
 
 
 class RedisSettings(BaseProjectSettings):
-    """Redis connection pipeline_settings.
+    """Redis connection settings.
 
     A single Redis instance hosts several logical databases (indexes 0–15).
     Each application role is pinned to a fixed index so keyspaces between
@@ -30,12 +30,12 @@ class RedisSettings(BaseProjectSettings):
 
     @property
     def broker_url(self) -> str:
-        """URL for the default DB (used for healthcheck pings)."""
+        """URL of the broker database (used for healthcheck pings)."""
         return self._url(db=self.redis_db_broker)
 
     @property
     def auth_url(self) -> str:
-        """URL for the backend cache database."""
+        """URL of the auth database (tokens and storage state)."""
         return self._url(db=self.redis_db_auth)
 
 

@@ -1,7 +1,7 @@
-from src.core.clients.schemas import ClientConfig
+from src.core.clients.schemas import HttpClientConfig
 
 
-class CurlCffiConfig(ClientConfig):
+class CurlCffiConfig(HttpClientConfig):
     """curl_cffi-specific configuration.
 
     Attributes:

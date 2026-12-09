@@ -1,13 +1,9 @@
 class BaseClientException(Exception):
     """Root of the client error hierarchy."""
 
-    pass
-
 
 class ClientSessionException(BaseClientException):
     """Raised when a request is attempted before the session is opened."""
-
-    pass
 
 
 class ClientRequestException(BaseClientException):
@@ -26,7 +22,18 @@ class ClientRequestException(BaseClientException):
             message: str,
             url: str,
             status: int | None = None,
-    )-> None:
+    ) -> None:
         super().__init__(f"{message}: [{status}] {url}")
         self.url = url
         self.status = status
+
+
+class RetryableRequestException(ClientRequestException):
+    """A failure worth retrying (network error or a transient status).
+
+    Only this type is picked up by the retry loop in ``BaseHttpClient``.
+    """
+
+
+class ClientBrowserException(BaseClientException):
+    """The browser transport failed to start or to open a context."""

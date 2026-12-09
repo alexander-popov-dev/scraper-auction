@@ -6,12 +6,22 @@ class ClientConfig(BaseModel):
 
     Attributes:
         proxy: Optional proxy URL applied to the whole session.
-        allow_statuses: Status codes treated as a valid response. Any other
-            status is turned into a ``ClientRequestException``.
     """
 
     proxy: str | None = None
-    allow_statuses: set[int] = {200, 201, 429, 500, 502, 503}
+
+
+class HttpClientConfig(ClientConfig):
+    """HTTP-specific configuration.
+
+    Attributes:
+        retry_attempts: Maximum number of attempts for retryable failures.
+        retry_statuses: Status codes that are re-sent automatically.
+            Any other ``>= 400`` status raises ``ClientRequestException``.
+    """
+
+    retry_attempts: int = 3
+    retry_statuses: frozenset[int] = frozenset({429, 500, 502, 503, 504})
 
 
 class RequestSchema(BaseModel):
