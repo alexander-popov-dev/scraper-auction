@@ -24,4 +24,4 @@ class LoggedMixin:
 
     def log_failure(self, message: str, exc: BaseException) -> None:
         """Log ``exc`` through this class' logger (see ``log_failure``)."""
-    log_failure(self.logger, message, exc)
+        log_failure(self.logger, message, exc)
