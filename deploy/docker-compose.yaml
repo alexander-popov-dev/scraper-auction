@@ -1,0 +1,24 @@
+services:
+  webdriver:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: always
+    init: true
+    shm_size: "1gb"
+    env_file:
+      - ../.env
+    networks:
+      - internal
+    volumes:
+      - ./debug:${DEBUG_PATH}
+      - chrome-profile:${CHROME_PROFILE_PATH}
+
+networks:
+  internal:
+    external: true
+  traefik-public:
+    external: true
+
+volumes:
+  chrome-profile:

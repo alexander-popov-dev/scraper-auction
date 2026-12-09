@@ -7,7 +7,7 @@ from src.core.settings import get_settings
 
 
 CONSOLE_FORMAT = (
-    "<green>{time:YYYY-MM-DD HH:mm:ss:ms <24}</green> | "
+    "<green>{time:YYYY-MM-DD HH:mm:ss:SSS}</green> | "
     "<level>{level: <8}</level> | "
     "<green>{extra[platform]: <8}</green> | "
     "<cyan>{extra[component]: <25}</cyan> | "
@@ -34,11 +34,13 @@ def configure_logging() -> None:
             level=settings.log_level,
             colorize=False,
             serialize=True,
+            backtrace=False,
+            diagnose=False,
         )
     else:
         logger.add(
             sys.stdout,
             level=settings.log_level,
-            colorize=settings.debug,
+            colorize=True,
             format=CONSOLE_FORMAT,
         )
