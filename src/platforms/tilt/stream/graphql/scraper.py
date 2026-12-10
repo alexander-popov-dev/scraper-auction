@@ -27,6 +27,7 @@ STREAM_PRODUCTS_QUERY = """
         endedAt
         startedAt
         coverPath
+        description
         viewersSummary {
             numberOfParticipants
         }
@@ -39,6 +40,7 @@ STREAM_PRODUCTS_QUERY = """
                 interests
                 country
                 currency
+                description
                 aggregatedBundleReview {
                     averageRate
                     numberOfReviews
@@ -53,6 +55,7 @@ STREAM_PRODUCTS_QUERY = """
         auctions(
             where: {
                 status: { _eq: COMPLETED }
+                winnerBid: { value: { _is_null: false } }
                 bids: { timing: { _eq: "ON_TIME" }, value: { _is_null: false } }
             }
         ) {
@@ -89,7 +92,10 @@ STREAM_PRODUCTS_QUERY = """
         price
         product {
             id
+            imagePaths
             name
+            currency
+            description
         }
     }
     onstreamBuyNowFlashSales(

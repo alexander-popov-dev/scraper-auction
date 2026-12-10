@@ -11,11 +11,14 @@ class TiltStreamGraphQLParser:
 
     def _parse_stream(self, json_body: dict) -> StreamSchema:
         """Build a room, resolving absolute page and media URLs."""
+        viewers_summary = json_body.get("viewersSummary", {})
+
         return StreamSchema(
             id=json_body["id"],
             title=json_body["title"],
+            description=json_body["description"],
             status=json_body["status"],
-            viewers=json_body.get("viewersSummary", {})["numberOfParticipants"],
+            viewers=viewers_summary["numberOfParticipants"] if viewers_summary is not None else 0,
             url=f'{self._settings.base_url}/rooms/{json_body["id"]}',
             image_url=f'{self._settings.media_url}{json_body["coverPath"]}',
             started_at=json_body["startedAt"],
@@ -37,6 +40,7 @@ class TiltStreamGraphQLParser:
             image_url=f'{self._settings.media_url}{json_body["profilePicturePath"]}',
             country=seller_data["country"],
             currency=seller_data["currency"],
+            description=seller_data["description"],
             category=", ".join(c["interest"]["name"] for c in seller_data["typedInterests"]),
             rate=rate,
             reviews_count=aggregated_review.get("numberOfReviews") if aggregated_review else None,
