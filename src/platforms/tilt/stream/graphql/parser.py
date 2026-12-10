@@ -1,3 +1,5 @@
+import uuid
+
 from src.platforms.tilt.stream.schemas import SellerSchema, StreamSchema, ProductSchema, LiveStreamSchema, \
     StreamProductsSchema
 from src.platforms.tilt.settings import TiltSettings
@@ -76,7 +78,7 @@ class TiltStreamGraphQLParser:
                     type="AUCTION",
                     title=auction["product"]["name"],
                     description=auction["product"]["description"],
-                    category=", ".join(c["name"] for c in auction["product"]["categories"]),
+                    category=", ".join(c["displayName"] for c in auction["product"]["categories"]),
                     currency=auction["currency"],
                     start_price=auction["startPrice"] / 100,
                     sold_price=auction["winnerBid"]["value"] / 100,
@@ -84,6 +86,30 @@ class TiltStreamGraphQLParser:
                     image_url=f'{self._settings.media_url}{auction["product"]["imagePaths"]}',
                 )
             )
+        for sale in buy_now:
+            if not stream_id == sale["roomId"]:
+                continue
+
+            sale_id = uuid.UUID(sale["id"])
+            prodict_id = sale["product"]["id"]
+            for i in range(1, sale["soldQuantity"] + 1):
+                products.append(
+                    ProductSchema(
+                        event_id=str(uuid.uuid5(sale_id, f"{prodict_id}:{i}")),
+                        product_id=sale["product"]["id"],
+                        winner_id=None,
+                        type="BUY_NOW",
+                        title=sale["product"]["name"],
+                        description=sale["product"]["description"],
+                        category=", ".join(c["displayName"] for c in sale["product"]["categories"]),
+                        currency=sale["product"]["currency"],
+                        start_price=sale["price"] / 100,
+                        sold_price=sale["price"] / 100,
+                        bids_count=None,
+                        image_url=f'{self._settings.media_url}{sale["product"]["imagePaths"]}',
+                    )
+                )
+
         return products
 
     def parse_live_stream(self, json_body: dict) -> list[LiveStreamSchema]:
