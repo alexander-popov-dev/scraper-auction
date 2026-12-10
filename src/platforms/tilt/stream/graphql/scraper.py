@@ -3,15 +3,15 @@ import json
 from src.core.clients.http.base import BaseHttpClient
 from src.core.clients.schemas import RequestSchema, ResponseSchema
 from src.core.exceptions import ScrapingException
-from src.platforms.tilt.stream.schemas import StreamSchema, ProductSchema, StreamProductsSchema, LiveStreamSchema
+from src.platforms.tilt.stream.schemas import StreamProductsSchema, LiveStreamSchema
 from src.platforms.tilt.stream.graphql.parser import TiltStreamGraphQLParser
 from src.platforms.tilt.settings import TiltSettings
 
 # All rooms that are currently ACTIVE, with seller profile and viewer count.
 ACTIVE_STREAMS_QUERY = """
 query LiveRooms {rooms( where: { status: { _eq: ACTIVE } } ) { 
-    id status title endedAt startedAt shareImagePath coverPath viewersSummary { numberOfParticipants }
-        hostUser { username profilePicturePath seller { id displayedName interests country currency 
+    id status title endedAt startedAt shareImagePath coverPath description viewersSummary { numberOfParticipants }
+        hostUser { username profilePicturePath seller { id displayedName interests country currency description
         aggregatedBundleReview { averageRate numberOfReviews}
             typedInterests(where: { interest: { type: { _eq: CATEGORY } } }) { interest { name } } } } } }
 """
