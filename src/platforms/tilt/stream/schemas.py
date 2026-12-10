@@ -19,6 +19,7 @@ class StreamSchema(BaseModel):
     image_url: str
     started_at: datetime
     ended_at: datetime | None = None
+    description: str | None = None
     viewers: int = Field(ge=0)
 
 
@@ -36,6 +37,7 @@ class SellerSchema(BaseModel):
     country: str
     currency: str
     category: str | None = None
+    description: str | None = None
     rate: float | None = None
     reviews_count: int | None = None
 
@@ -117,6 +119,7 @@ class LiveStreamOutputSchema(BaseModel):
     stream_viewers: int
     stream_started_at: datetime
     stream_ended_at: datetime | None = None
+    stream_description: str | None = None
 
     seller_id: str
     seller_username: str
@@ -125,6 +128,7 @@ class LiveStreamOutputSchema(BaseModel):
     seller_category: str | None = None
     seller_rate: float | None = None
     seller_reviews_count: int | None = None
+    seller_description: str | None = None
     seller_image_url: str
 
     @classmethod
@@ -140,6 +144,7 @@ class LiveStreamOutputSchema(BaseModel):
             stream_id=stream.id,
             stream_url=stream.url,
             stream_title=stream.title,
+            stream_description=stream.description,
             stream_status=stream.status,
             stream_image_url=stream.image_url,
             stream_viewers=stream.viewers,
@@ -147,6 +152,7 @@ class LiveStreamOutputSchema(BaseModel):
             stream_ended_at=stream.ended_at,
             seller_id=seller.id,
             seller_username=seller.username,
+            seller_description=seller.description,
             seller_country=seller.country,
             seller_currency=seller.currency,
             seller_category=seller.category,
