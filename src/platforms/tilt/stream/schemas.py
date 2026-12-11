@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -41,7 +41,7 @@ class SellerSchema(BaseModel):
     rate: float | None = None
     reviews_count: int | None = None
 
-    @field_validator("category", mode="before")
+    @field_validator("description", "category", mode="before")
     @classmethod
     def empty_category_to_none(cls, value: str | None) -> str | None:
         """Treat an empty/blank category as missing."""
@@ -51,11 +51,11 @@ class SellerSchema(BaseModel):
         return cleaned or None
 
 
-class ProductSchema(BaseModel):
+class EventSchema(BaseModel):
     """A sold product inside a room.
 
     Attributes:
-        event_id: Auction/sale event the product belongs to.
+        id: Auction/sale event the product belongs to.
         product_id: Catalog identifier of the product.
         winner_id: User who won the auction (or bought the item).
         type: Sale kind, e.g. ``AUCTION``.
@@ -65,16 +65,16 @@ class ProductSchema(BaseModel):
     """
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    event_id: str
+    id: str
     product_id: str
-    winner_id: str
+    winner_id: str | None = None
     type: str
     title: str
     image_url: str
     currency: str
     start_price: float = Field(ge=0)
     sold_price: float = Field(ge=0)
-    bids_count: int = Field(ge=0)
+    bids_count: int | None = Field(default=None, ge=0)
     description: str | None = None
     category: str | None = None
 
@@ -93,12 +93,12 @@ class LiveStreamSchema(BaseModel):
     stream: StreamSchema
     seller: SellerSchema
 
-class StreamProductsSchema(BaseModel):
+class StreamEventsSchema(BaseModel):
     """A room together with its seller and the products sold in it."""
 
     stream: StreamSchema
     seller: SellerSchema
-    products: list[ProductSchema]
+    events: list[EventSchema]
 
 class LiveStreamOutputSchema(BaseModel):
     """Flat ``live_stream`` record produced for downstream consumers.
@@ -175,14 +175,14 @@ class SoldItemOutputSchema(BaseModel):
 
     event_id: str
     product_id: str
-    winner_id: str
-    auction_type: str
+    winner_id: str | None = None
+    sale_type: str
     product_title: str
     product_image_url: str
     currency: str
     start_price: float
     sold_price: float
-    bids_count: int
+    bids_count: int | None = None
     description: str | None = None
     category: str | None = None
 
@@ -198,7 +198,7 @@ class SoldItemOutputSchema(BaseModel):
     @classmethod
     def to_flat_dict(
             cls,
-            product: ProductSchema,
+            product: EventSchema,
             stream: StreamSchema,
             seller: SellerSchema | None = None,
             scraped_at: datetime | None = None,
@@ -206,10 +206,10 @@ class SoldItemOutputSchema(BaseModel):
         """Build the flat record; ``scraped_at`` defaults to the current time."""
         obj = cls(
             scraped_at=scraped_at or utc_now(),
-            event_id=product.event_id,
+            event_id=product.id,
             product_id=product.product_id,
             winner_id=product.winner_id,
-            auction_type=product.type,
+            sale_type=product.type,
             product_title=product.title,
             product_image_url=product.image_url,
             currency=product.currency,
