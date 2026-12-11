@@ -3,6 +3,7 @@
 from dishka import make_async_container
 
 from src.core.di import ClientProvider, TelegramProvider, BaseSettingsProvider
+from src.database.postgres.di import PostgresProvider
 from src.database.redis.di import RedisBrokerDBProvider, RedisAuthDBProvider
 from src.platforms.tilt.auth.di import TiltAuthProvider
 from src.platforms.tilt.di import TiltProvider
@@ -18,6 +19,7 @@ def get_container():
     """
     providers = [
         BaseSettingsProvider(),
+        PostgresProvider(),
         RedisBrokerDBProvider(),
         RedisAuthDBProvider(),
         ClientProvider(),
