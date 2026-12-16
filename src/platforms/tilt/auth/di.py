@@ -3,15 +3,19 @@ from typing import Annotated
 from dishka import Provider, provide, Scope, FromComponent
 from redis.asyncio import Redis
 
+from src.core.apify.service import ApifyService
+from src.core.apify.settings import ApifySettings
 from src.core.clients.browser.playwright.client import PlaywrightClient
 from src.core.clients.browser.playwright.schemas import PlaywrightConfig
 from src.core.clients.http.base import BaseHttpClient
+from src.core.clients.http.curlcffi.schemas import CurlCffiConfig
+from src.core.telegram.manager import TelegramManager
+from src.platforms.base.auth.service import BaseAuthService
 from src.platforms.tilt.auth.access.parser import TiltAuthAccessParser
 from src.platforms.tilt.auth.access.scraper import TiltAuthAccessScraper
 from src.platforms.tilt.auth.refresh.parser import TiltAuthRefreshParser
 from src.platforms.tilt.auth.refresh.scraper import TiltAuthRefreshScraper
-from src.platforms.tilt.auth.service import TiltAuthService
-from src.platforms.tilt.repositories.auth import TiltAuthRepository
+from src.platforms.tilt.auth.repository import TiltAuthRepository
 from src.platforms.tilt.settings import TiltSettings
 
 
@@ -24,6 +28,8 @@ class TiltAuthProvider(Provider):
         """Create the token repository on the auth Redis component."""
         return TiltAuthRepository(client=redis_client)
 
+
+class TiltAuthFlowProvider(Provider):
     # Access token
     @provide(scope=Scope.REQUEST)
     def get_auth_access_parser(self) -> TiltAuthAccessParser:
@@ -54,12 +60,12 @@ class TiltAuthProvider(Provider):
     def get_playwright_config(self, settings: TiltSettings) -> PlaywrightConfig:
         """Browser options for the login scenario (headed, own profile)."""
         return PlaywrightConfig(
-                headless=False,
-                user_data_dir=settings.user_data_dir,
-                channel="chrome",
-                context={"no_viewport": True},
-                proxy=settings.proxy,
-            )
+            headless=False,
+            user_data_dir=settings.user_data_dir,
+            channel="chrome",
+            context={"no_viewport": True},
+            proxy=settings.tilt_proxy,
+        )
 
     @provide(scope=Scope.REQUEST)
     def get_auth_refresh_scraper(
@@ -84,10 +90,27 @@ class TiltAuthProvider(Provider):
             auth_access_scraper: TiltAuthAccessScraper,
             auth_refresh_scraper: TiltAuthRefreshScraper,
             auth_repo: TiltAuthRepository,
-    ) -> TiltAuthService:
+            apify_settings: ApifySettings,
+            apify_service: ApifyService,
+            notificator: TelegramManager,
+            tilt_settings: TiltSettings,
+    ) -> BaseAuthService:
         """Compose both scrapers and the repository into the auth service."""
-        return TiltAuthService(
+        return BaseAuthService(
             auth_access_scraper=auth_access_scraper,
             auth_refresh_scraper=auth_refresh_scraper,
-            auth_repo=auth_repo
+            auth_repo=auth_repo,
+            apify_service=apify_service,
+            apify_store_id=apify_settings.apify_store_id,
+            notificator=notificator,
+            settings=tilt_settings,
         )
+
+
+class TiltAuthHttpConfigProvider(Provider):
+    """Expose the HTTP config used by the auth entrypoint."""
+
+    @provide(scope=Scope.APP)
+    def get_auth_http_config(self, settings: TiltSettings) -> CurlCffiConfig:
+        """Route auth requests through the platform proxy, if any."""
+        return CurlCffiConfig(proxy=settings.tilt_proxy)

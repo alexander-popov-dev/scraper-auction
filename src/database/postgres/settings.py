@@ -3,7 +3,7 @@ from functools import cache
 from pydantic import Field
 from sqlalchemy import URL
 
-from src.core.settings import BaseProjectSettings
+from src.settings import BaseProjectSettings
 
 
 class DatabaseSettings(BaseProjectSettings):
