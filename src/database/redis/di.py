@@ -25,7 +25,7 @@ class RedisBrokerDBProvider(BaseRedisProvider):
     @provide(scope=Scope.APP)
     async def get_broker_db(self, settings: RedisSettings) -> AsyncIterable[Redis]:
         """Open the broker connection and close it when the app shuts down."""
-        client = Redis.from_url(url=settings.broker_url, decode_responses=True)
+        client = Redis.from_url(url=settings.broker_url.get_secret_value(), decode_responses=True)
         yield client
         await client.aclose()
 
@@ -38,7 +38,7 @@ class RedisAuthDBProvider(BaseRedisProvider):
     @provide(scope=Scope.APP)
     async def get_auth_db(self, settings: RedisSettings) -> AsyncIterable[Redis]:
         """Open the auth connection and close it when the app shuts down."""
-        client = Redis.from_url(url=settings.auth_url, decode_responses=True)
+        client = Redis.from_url(url=settings.auth_url.get_secret_value(), decode_responses=True)
         yield client
         await client.aclose()
 

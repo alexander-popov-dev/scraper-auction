@@ -3,8 +3,7 @@ from functools import cache
 
 from loguru import logger
 
-from src.core.settings import get_settings
-
+from src.settings import get_settings
 
 CONSOLE_FORMAT = (
     "<green>{time:YYYY-MM-DD HH:mm:ss:SSS}</green> | "

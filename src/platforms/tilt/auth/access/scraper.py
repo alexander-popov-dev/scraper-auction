@@ -1,9 +1,9 @@
 from src.core.clients.exceptions import ClientRequestException
 from src.core.clients.http.base import BaseHttpClient
 from src.core.clients.schemas import RequestSchema
+from src.platforms.base.auth.schemas import AccessTokenSchema
 from src.platforms.exceptions import RefreshTokenExpired
 from src.platforms.tilt.auth.access.parser import TiltAuthAccessParser
-from src.platforms.core.auth.schemas import AccessTokenSchema
 from src.platforms.tilt.settings import TiltSettings
 
 
@@ -38,7 +38,7 @@ class TiltAuthAccessScraper:
             "x-amz-target": "AWSCognitoIdentityProviderService.GetTokensFromRefreshToken"
         }
         body = {
-            "ClientId": self._settings.client_id.get_secret_value(),
+            "ClientId": self._settings.tilt_client_id.get_secret_value(),
             "RefreshToken": refresh_token,
         }
         request_schema = RequestSchema(

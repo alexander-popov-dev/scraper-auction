@@ -9,9 +9,9 @@ from patchright.async_api import TimeoutError as PlaywrightError
 from src.core.clients.browser.playwright.client import PlaywrightClient
 from src.core.clients.browser.playwright.schemas import PlaywrightConfig
 from src.core.logging.mixin import LoggedMixin
+from src.platforms.base.auth.schemas import AuthSchema
 from src.platforms.exceptions import LoginFailedException
 from src.platforms.tilt.auth.refresh.parser import TiltAuthRefreshParser
-from src.platforms.core.auth.schemas import AuthSchema
 from src.platforms.tilt.settings import TiltSettings
 
 
@@ -117,7 +117,7 @@ class TiltAuthRefreshScraper(LoggedMixin):
         if await email_input.is_visible():
             self.logger.info("Type email")
             await email_input.type(
-                text=self._settings.login_email.get_secret_value(),
+                text=self._settings.tilt_login_email.get_secret_value(),
                 delay=200
             )
             await login_page.get_by_role(role="button", name=self.NEXT_BTN).click()
@@ -126,14 +126,14 @@ class TiltAuthRefreshScraper(LoggedMixin):
             self.logger.info("Type password")
             pass_input = login_page.locator(self.PASSWORD_INPUT_ID)
             await pass_input.wait_for(state="visible")
-            await pass_input.fill(self._settings.login_pass.get_secret_value())
+            await pass_input.fill(self._settings.tilt_login_pass.get_secret_value())
             await login_page.get_by_role(role="button", name=self.NEXT_BTN).click()
 
             return
 
         # Click on exist account
         async with self._step(step_name="Click on exist account"):
-            await login_page.locator(selector=f"text=\"{self._settings.login_email.get_secret_value()}\"").click()
+            await login_page.locator(selector=f"text=\"{self._settings.tilt_login_email.get_secret_value()}\"").click()
 
     async def _on_response(self, response: Response) -> None:
         """Resolve the login future with Cognito's token response.

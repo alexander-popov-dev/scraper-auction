@@ -1,8 +1,7 @@
 import json
 
 from src.core.exceptions import ParsingException
-from src.platforms.core.auth.schemas import AccessTokenSchema, AuthSchema
-from src.platforms.core.auth.schemas import RefreshTokenSchema
+from src.platforms.base.auth.schemas import AuthSchema, RefreshTokenSchema, AccessTokenSchema
 
 
 class TiltAuthRefreshParser:

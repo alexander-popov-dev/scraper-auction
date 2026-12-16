@@ -86,13 +86,12 @@ class PlaywrightClient(LoggedMixin):
 
         await self.start()
         async with self._semaphore:
+            context: BrowserContext | None = None
 
             try:
                 context = await self._get_browser(config=config)
                 yield context
 
-            except Exception as e:
-                raise # ClientBrowserException(f"Failed to start {config.browser}") from e
-
             finally:
-                await context.close()
+                if context is not None:
+                    await context.close()
