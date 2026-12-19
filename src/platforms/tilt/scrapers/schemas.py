@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -16,8 +17,8 @@ class StreamSchema(BaseModel):
     url: str
     title: str
     status: str
-    image_url: str
     started_at: datetime
+    image_url: str | None = None
     ended_at: datetime | None = None
     description: str | None = None
     viewers: int = Field(ge=0)
@@ -33,9 +34,9 @@ class SellerSchema(BaseModel):
 
     id: str
     username: str
-    image_url: str
     country: str
     currency: str
+    image_url: str | None = None
     category: str | None = None
     description: str | None = None
     rate: float | None = None
@@ -70,10 +71,10 @@ class EventSchema(BaseModel):
     winner_id: str | None = None
     type: str
     title: str
-    image_url: str
     currency: str
-    start_price: float = Field(ge=0)
-    sold_price: float = Field(ge=0)
+    image_url: str | None = None
+    start_price: Decimal = Field(ge=0)
+    sold_price: Decimal = Field(ge=0)
     bids_count: int | None = Field(default=None, ge=0)
     description: str | None = None
     category: str | None = None
@@ -94,13 +95,13 @@ class ParseErrorSchema(BaseModel):
     Attributes:
         stream_id: Room the failure belongs to; ``None`` when the id
             itself could not be read.
-        stage: Which step broke — ``seller``, ``scrapers`` or ``event``.
+        stage: Which step broke — ``seller``, ``stream`` or ``event``.
         error: Formatted exception chain (from ``format_failure``).
         raw_data: Raw payload of the failed unit, kept for debugging
             and re-parsing; lives only in logs, never in the dataset.
     """
     stream_id: str | None = None
-    stage: Literal["seller", "scrapers", "event"]
+    stage: Literal["seller", "stream", "event"]
     error: str
     raw_data: dict
 
@@ -146,11 +147,11 @@ class LiveStreamOutputSchema(BaseModel):
     stream_url: str
     stream_title: str
     stream_status: str
-    stream_image_url: str
     stream_viewers: int
     stream_started_at: datetime
     stream_ended_at: datetime | None = None
     stream_description: str | None = None
+    stream_image_url: str | None = None
 
     seller_id: str
     seller_username: str
@@ -160,7 +161,7 @@ class LiveStreamOutputSchema(BaseModel):
     seller_rate: float | None = None
     seller_reviews_count: int | None = None
     seller_description: str | None = None
-    seller_image_url: str
+    seller_image_url: str | None = None
 
     @classmethod
     def to_flat_dict(
@@ -209,13 +210,13 @@ class SoldItemOutputSchema(BaseModel):
     winner_id: str | None = None
     sale_type: str
     product_title: str
-    product_image_url: str
     currency: str
     start_price: float
     sold_price: float
     bids_count: int | None = None
     description: str | None = None
     category: str | None = None
+    product_image_url: str | None = None
 
     stream_id: str
     stream_title: str
@@ -243,8 +244,8 @@ class SoldItemOutputSchema(BaseModel):
             product_title=event.title,
             product_image_url=event.image_url,
             currency=event.currency,
-            start_price=event.start_price,
-            sold_price=event.sold_price,
+            start_price=float(event.start_price),
+            sold_price=float(event.sold_price),
             bids_count=event.bids_count,
             description=event.description,
             category=event.category,
