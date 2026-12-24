@@ -72,9 +72,12 @@ class EventSchema(BaseModel):
     type: str
     title: str
     currency: str
+    brand: str | None = None
+    size: str | None = None
     image_url: str | None = None
     start_price: Decimal = Field(ge=0)
     sold_price: Decimal = Field(ge=0)
+    sold_at: datetime
     bids_count: int | None = Field(default=None, ge=0)
     description: str | None = None
     category: str | None = None
@@ -89,7 +92,7 @@ class EventSchema(BaseModel):
         return cleaned or None
 
 
-class ParseErrorSchema(BaseModel):
+class RunErrorSchema(BaseModel):
     """A single room (or item inside a room) that failed to parse.
 
     Attributes:
@@ -101,7 +104,7 @@ class ParseErrorSchema(BaseModel):
             and re-parsing; lives only in logs, never in the dataset.
     """
     stream_id: str | None = None
-    stage: Literal["seller", "stream", "event"]
+    stage: Literal["seller", "stream", "event", "db"]
     error: str
     raw_data: dict
 
@@ -114,7 +117,7 @@ class ParseResult[T: BaseModel](BaseModel):
         errors: Units that failed, each carrying its raw payload.
     """
     items: list[T]
-    errors: list[ParseErrorSchema]
+    errors: list[RunErrorSchema]
 
 
 class LiveStreamSchema(BaseModel):

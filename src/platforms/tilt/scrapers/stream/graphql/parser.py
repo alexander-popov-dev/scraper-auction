@@ -1,9 +1,10 @@
 import uuid
 from typing import Literal
 
+from src.core.helpers import price_to_decimal
 from src.core.logging.errors import format_failure
 from src.platforms.tilt.scrapers.schemas import SellerSchema, StreamSchema, EventSchema, LiveStreamSchema, \
-    StreamEventsSchema, ParseErrorSchema, ParseResult
+    StreamEventsSchema, RunErrorSchema, ParseResult
 from src.platforms.tilt.settings import TiltSettings
 
 
@@ -16,17 +17,28 @@ class TiltStreamGraphQLParser:
     @staticmethod
     def _make_error(
             stream_id: str | None,
-            stage: Literal["seller", "scrapers", "event"],
+            stage: Literal["seller", "stream", "event"],
             exc: BaseException,
             raw_data: dict,
-    ) -> ParseErrorSchema:
+    ) -> RunErrorSchema:
         """Wrap a parse failure into an error record with its raw payload."""
-        return ParseErrorSchema(
+        return RunErrorSchema(
             stream_id=stream_id,
             stage=stage,
             error=format_failure(f"{stage} parsing failed", exc),
             raw_data=raw_data,
         )
+
+    def _media(self, path: str | list[str] | None) -> str | None:
+        """Join a Tilt media path with the media base URL.
+
+        ``imagePaths`` may arrive as a list (the first entry wins) and
+        any path may be null; both cases yield ``None`` instead of a
+        broken URL like ``https://media.tilt.app/None``.
+        """
+        if isinstance(path, list):
+            path = path[0] if path else None
+        return f"{self._settings.media_url}{path}" if path else None
 
     def _parse_seller(self, json_body: dict) -> SellerSchema:
         """Build the seller from the room's ``hostUser`` node.
@@ -36,16 +48,16 @@ class TiltStreamGraphQLParser:
         """
         seller_data = json_body["seller"]
         aggregated_review = seller_data["aggregatedBundleReview"]
-        rate = round(aggregated_review.get("averageRate"), 2) if aggregated_review else None
+        average_rate = aggregated_review.get("averageRate") if aggregated_review else None
         return SellerSchema(
             id=seller_data["id"],
             username=seller_data["displayedName"],
-            image_url=f'{self._settings.media_url}{json_body["profilePicturePath"]}',
+            image_url=self._media(path=json_body["profilePicturePath"]),
             country=seller_data["country"],
             currency=seller_data["currency"],
             description=seller_data["description"],
             category=", ".join(c["interest"]["name"] for c in seller_data["typedInterests"]),
-            rate=rate,
+            rate=round(average_rate, 2) if isinstance(average_rate, (float, int)) else None,
             reviews_count=aggregated_review.get("numberOfReviews") if aggregated_review else None,
         )
 
@@ -60,7 +72,7 @@ class TiltStreamGraphQLParser:
             status=json_body["status"],
             viewers=(viewers_summary or {}).get("numberOfParticipants") or 0,
             url=f'{self._settings.base_url}/rooms/{json_body["id"]}',
-            image_url=f'{self._settings.media_url}{json_body["coverPath"]}',
+            image_url=self._media(path=json_body["coverPath"]),
             started_at=json_body["startedAt"],
             ended_at=json_body["endedAt"],
         )
@@ -71,7 +83,7 @@ class TiltStreamGraphQLParser:
             auctions: list,
             buy_now: list,
             flash_sales: list,
-            errors: list[ParseErrorSchema]
+            errors: list[RunErrorSchema]
     ) -> list[EventSchema]:
         """Build product records for one room from every sale kind.
 
@@ -92,6 +104,14 @@ class TiltStreamGraphQLParser:
         for auction in auctions:
             try:
                 event_id = auction["id"]
+                variants = auction["product"]["variants"] or []
+                size = ", ".join(
+                    str(val["name"])
+                    for item in variants
+                    if item.get("name") == "Size"
+                    for val in item.get("values", [])
+                    if val.get("name")
+                )
                 products[event_id] = EventSchema(
                     id=event_id,
                     product_id=auction["product"]["id"],
@@ -99,12 +119,15 @@ class TiltStreamGraphQLParser:
                     type="AUCTION",
                     title=auction["product"]["name"],
                     description=auction["product"]["description"],
+                    brand=auction["product"]["brand"],
+                    size=size or None,
                     category=", ".join(c["displayName"] for c in auction["product"]["categories"]),
                     currency=auction["currency"],
-                    start_price=auction["startPrice"] / 100,
-                    sold_price=auction["winnerBid"]["value"] / 100,
+                    start_price=price_to_decimal(price=auction["startPrice"]),
+                    sold_price=price_to_decimal(price=auction["winnerBid"]["value"]),
+                    sold_at=auction["winnerBid"]["createdAt"],
                     bids_count=auction["summary"]["numberOfBids"],
-                    image_url=f'{self._settings.media_url}{auction["product"]["imagePaths"]}',
+                    image_url=self._media(path=auction["product"]["imagePaths"]),
                 )
             except Exception as e:
                 errors.append(self._make_error(stream_id=stream_id, stage="event", exc=e, raw_data=auction))
@@ -127,10 +150,11 @@ class TiltStreamGraphQLParser:
                         description=product["description"],
                         category=", ".join(c["displayName"] for c in product["categories"]),
                         currency=product["currency"],
-                        start_price=sale["price"] / 100,
-                        sold_price=sale["price"] / 100,
+                        start_price=price_to_decimal(price=sale["price"]),
+                        sold_price=price_to_decimal(price=sale["price"]),
+                        sold_at=product["endAt"],
                         bids_count=None,
-                        image_url=f'{self._settings.media_url}{product["imagePaths"]}',
+                        image_url=self._media(path=product["imagePaths"]),
                     )
             except Exception as e:
                 errors.append(self._make_error(stream_id=stream_id, stage="event", exc=e, raw_data=sale))
@@ -143,13 +167,13 @@ class TiltStreamGraphQLParser:
                 sale_id = uuid.UUID(flash["onstreamBuyNowSaleId"])
                 product_id = flash["sale"]["flashSale"]["sale"]["product"]["id"]
                 sold = flash["sale"]["flashSale"]["sale"]["soldQuantity"]
-                price = flash["sale"]["flashSale"]["discountedPrice"] / 100
+                price = flash["sale"]["flashSale"]["discountedPrice"]
 
                 for i in range(1, sold + 1):
                     event_id = str(uuid.uuid5(sale_id, f"{product_id}:{i}"))
                     if event_id in products:
                         products[event_id].type = "FLASH_SALE"
-                        products[event_id].sold_price = price
+                        products[event_id].sold_price = price_to_decimal(price=price)
             except Exception as e:
                 errors.append(self._make_error(stream_id=stream_id, stage="event", exc=e, raw_data=flash))
 
@@ -175,7 +199,7 @@ class TiltStreamGraphQLParser:
             try:
                 parsed_stream = self._parse_stream(json_body=stream)
             except Exception as e:
-                result.errors.append(self._make_error(stream_id=stream_id, stage="scrapers", exc=e, raw_data=stream))
+                result.errors.append(self._make_error(stream_id=stream_id, stage="stream", exc=e, raw_data=stream))
                 continue
 
             result.items.append(
@@ -212,7 +236,7 @@ class TiltStreamGraphQLParser:
             try:
                 parsed_stream = self._parse_stream(json_body=stream)
             except Exception as e:
-                result.errors.append(self._make_error(stream_id=stream_id, stage="scrapers", exc=e, raw_data=stream))
+                result.errors.append(self._make_error(stream_id=stream_id, stage="stream", exc=e, raw_data=stream))
                 continue
 
             parsed_events = self._parse_events(
