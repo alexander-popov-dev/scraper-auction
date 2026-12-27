@@ -69,6 +69,7 @@ class EventSchema(BaseModel):
     id: str
     product_id: str
     winner_id: str | None = None
+    winner_name: str | None = None
     type: str
     title: str
     currency: str
