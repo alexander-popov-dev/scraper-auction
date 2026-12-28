@@ -1,10 +1,12 @@
 from datetime import datetime
+from decimal import Decimal
 
-from sqlalchemy import String, Float, Integer, DateTime, ForeignKey
+from sqlalchemy import String, Float, Integer, DateTime, ForeignKey, Numeric
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from src.database.postgres.base_model import Base
+from src.database.postgres.base.model import Base
+from src.platforms.base.stream.mixin import StreamFinalizationMixin
 
 
 class SellerModel(Base):
@@ -14,9 +16,9 @@ class SellerModel(Base):
 
     id: Mapped[str] = mapped_column(String, primary_key=True)
     username: Mapped[str] = mapped_column(String)
-    image_url: Mapped[str] = mapped_column(String)
     country: Mapped[str] = mapped_column(String)
     currency: Mapped[str] = mapped_column(String)
+    image_url: Mapped[str | None] = mapped_column(String)
     category: Mapped[str | None] = mapped_column(String)
     description: Mapped[str | None] = mapped_column(String)
     rate: Mapped[float| int | None] = mapped_column(Float)
@@ -33,7 +35,7 @@ class SellerModel(Base):
         passive_deletes=True
     )
 
-class StreamModel(Base):
+class StreamModel(StreamFinalizationMixin, Base):
     """A Tilt room (live or ended), row of ``tilt_stream``.
 
     ``viewers_peak`` only grows: upserts keep the maximum of the stored
@@ -46,8 +48,8 @@ class StreamModel(Base):
     url: Mapped[str] = mapped_column(String)
     title: Mapped[str] = mapped_column(String)
     status: Mapped[str] = mapped_column(String)
-    image_url: Mapped[str] = mapped_column(String)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    image_url: Mapped[str | None] = mapped_column(String)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     description: Mapped[str | None] = mapped_column(String)
     viewers: Mapped[int] = mapped_column(Integer)
@@ -75,13 +77,16 @@ class EventModel(Base):
     winner_id: Mapped[str | None] = mapped_column(String)
     type: Mapped[str] = mapped_column(String)
     title: Mapped[str] = mapped_column(String)
-    image_url: Mapped[str] = mapped_column(String)
     currency: Mapped[str] = mapped_column(String)
-    start_price: Mapped[float| int] = mapped_column(Float)
-    sold_price: Mapped[float| int] = mapped_column(Float)
+    start_price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    sold_price: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    sold_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    image_url: Mapped[str | None] = mapped_column(String)
     bids_count: Mapped[ int | None] = mapped_column(Integer)
     description: Mapped[str | None] = mapped_column(String)
     category: Mapped[str | None] = mapped_column(String)
+    brand: Mapped[str | None] = mapped_column(String)
+    size: Mapped[str | None] = mapped_column(String)
     seller_id: Mapped[str] = mapped_column(
         String,
         ForeignKey("tilt_seller.id", ondelete="CASCADE"),
@@ -106,7 +111,9 @@ class ErrorModel(Base):
 
     __tablename__ = "tilt_error"
 
+    fingerprint: Mapped[str] = mapped_column(String, unique=True)
     stream_id: Mapped[str | None] = mapped_column(String)
     stage: Mapped[str] = mapped_column(String)
     error: Mapped[str] = mapped_column(String)
     raw_data: Mapped[dict] = mapped_column(JSONB)
+    occurrences: Mapped[int] = mapped_column(Integer, default=1, server_default="1")

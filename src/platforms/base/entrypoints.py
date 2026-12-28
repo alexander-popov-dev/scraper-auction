@@ -2,4 +2,4 @@
 
 from typing import Literal
 
-Entrypoint = Literal["auth", "dataset", "actor"]
+Entrypoint = Literal["auth", "dataset", "actor", "report"]
