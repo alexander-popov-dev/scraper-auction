@@ -1,6 +1,5 @@
 from collections.abc import Collection
 from datetime import timedelta
-from email import policy
 
 from pydantic import BaseModel
 from sqlalchemy import and_, not_, or_, update, select
@@ -75,7 +74,9 @@ class BaseStreamRepository[T: Base](BaseRepository[T]):
         model = self._finalization_model()
         cutoff = utc_now() - policy.delay
 
-        vanished = and_(model.status == policy.active_status, not_(model.id.in_(list(live_ids))))
+        # NOT IN with a NULL in the list is never true: a room without a readable id must not get in
+        known_live = [room_id for room_id in live_ids if room_id is not None]
+        vanished = and_(model.status == policy.active_status, not_(model.id.in_(known_live)))
         needs_recheck = and_(
             model.status.not_in([policy.active_status, policy.lost_status]),
             model.finalize_attempts < policy.passes,
