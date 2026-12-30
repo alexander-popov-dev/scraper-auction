@@ -6,79 +6,9 @@ from src.core.exceptions import ScrapingException
 from src.core.logging.mixin import LoggedMixin
 from src.platforms.tilt.scrapers.schemas import StreamEventsSchema, LiveStreamSchema, ParseResult
 from src.platforms.tilt.scrapers.stream.graphql.parser import TiltStreamGraphQLParser
+from src.platforms.tilt.scrapers.stream.graphql.queries import ACTIVE_STREAMS_QUERY, COMPLETED_STREAMS_EVENTS_QUERY, \
+    ACTIVE_STREAMS_EVENTS_QUERY
 from src.platforms.tilt.settings import TiltSettings
-
-# All rooms that are currently ACTIVE, with seller profile and viewer count.
-ACTIVE_STREAMS_QUERY = """
-query LiveRooms {rooms( where: { status: { _eq: ACTIVE } } ) { 
-    id status title endedAt startedAt shareImagePath coverPath description viewersSummary { numberOfParticipants }
-        hostUser { username profilePicturePath seller { id displayedName interests country currency description
-            aggregatedBundleReview { averageRate numberOfReviews }
-            typedInterests(where: { interest: { type: { _eq: CATEGORY } } }) { interest { name } } } } } }
-"""
-
-# The given rooms plus everything sold in them: completed auctions,
-# buy-now sales and flash sales. Room ids are passed via ``roomIds``.
-STREAMS_EVENTS_QUERY = """
-    query ProductsRooms($roomIds: [uuid!]!) {
-        rooms(where: { id: { _in: $roomIds } } ) {
-            id status title endedAt startedAt coverPath description viewersSummary { numberOfParticipants }
-            hostUser {username profilePicturePath seller { id displayedName interests country currency description
-                aggregatedBundleReview { averageRate numberOfReviews }
-                typedInterests(where: { interest: { type: { _eq: CATEGORY } } }) {
-                interest { name } } } }
-        
-        # --- Auctions ---
-        auctions(where: {status: { _eq: COMPLETED } winnerBid: { value: { _is_null: false } }
-            bids: { timing: { _eq: "ON_TIME" }, value: { _is_null: false } } }) {
-            id startPrice currency winnerUserId
-            summary { numberOfBids } winnerBid{ value createdAt }
-            product{ id imagePaths name currency description brand variants  categories { displayName } description } } }
-    
-        # --- Buy Now ---
-        onstreamBuyNowSales( where: { room: { id: { _in: $roomIds }, 
-            status: { _eq: COMPLETED } } soldQuantity: { _neq: 0 } } ) {
-            id roomId soldQuantity price endAt
-            product { id imagePaths name currency description brand variants 
-            categories { displayName } } }
-        
-        # --- Flash Sales ---
-        onstreamBuyNowFlashSales( where: { sale: { room: { id: { _in: $roomIds }, 
-            status: { _eq: COMPLETED } } soldQuantity: { _neq: 0 } } } ) {
-            onstreamBuyNowSaleId sale { roomId endAt flashSale { discountedPrice sale { soldQuantity 
-            price product { id imagePaths name currency description brand variants 
-            categories { displayName } } } } } } }
-    """
-
-
-# ACTIVE rooms plus everything sold in them: completed auctions,
-# buy-now sales and flash sales, filtered by room status ACTIVE.
-ACTIVE_STREAMS_EVENTS_QUERY = """
-    query LiveRooms {rooms( where: { status: { _eq: ACTIVE } } ) { 
-        id status title endedAt startedAt shareImagePath coverPath description viewersSummary { numberOfParticipants }
-            hostUser { username profilePicturePath seller { id displayedName interests country currency description
-                aggregatedBundleReview { averageRate numberOfReviews }
-                typedInterests(where: { interest: { type: { _eq: CATEGORY } } }) { interest { name } } } }
-
-        # --- Auctions ---
-        auctions(where: {status: { _eq: COMPLETED } winnerBid: { value: { _is_null: false } }
-            bids: { timing: { _eq: "ON_TIME" }, value: { _is_null: false } } }) {
-            id startPrice currency winnerUserId summary { numberOfBids } winnerBid { value createdAt }
-            product{ id imagePaths name currency description brand variants 
-            categories { displayName } } } }
-    
-        # --- Buy Now ---
-        onstreamBuyNowSales( where: { room: {  status: { _eq: ACTIVE } } soldQuantity: { _neq: 0 } } ) {
-            id roomId soldQuantity price endAt product { id imagePaths name currency description brand variants
-            categories { displayName } } }
-        
-        # --- Flash Sales ---
-        onstreamBuyNowFlashSales( where: { sale: { room: { status: { _eq: ACTIVE } } soldQuantity: { _neq: 0 } } } ) {
-            onstreamBuyNowSaleId sale { roomId endAt flashSale { discountedPrice sale { soldQuantity 
-            price product { id imagePaths name currency description brand variants
-            categories { displayName } } } } } } }
-
-    """
 
 
 class TiltStreamGraphQLScraper(LoggedMixin):
@@ -137,24 +67,9 @@ class TiltStreamGraphQLScraper(LoggedMixin):
             access_token=access_token,
             query=ACTIVE_STREAMS_QUERY,
         )
-        self._log_sizes(json_body, "rooms")
         return self._stream_parser.parse_live_stream(json_body=json_body)
 
-    async def get_stream_events(self, access_token: str, stream_ids: list[str]) -> ParseResult[StreamEventsSchema]:
-        """Fetch and parse the sold products of the given room ids.
-
-        Args:
-            access_token: Bearer token used for the request.
-            stream_ids: Room id or list of ids sent as ``roomIds``.
-        """
-        json_body = await self._get_response(
-            access_token=access_token,
-            query=STREAMS_EVENTS_QUERY,
-            variables={"roomIds": stream_ids},
-        )
-        return self._stream_parser.parse_stream_events(json_body=json_body)
-
-    async def get_live_streams_with_events(self, access_token: str) -> ParseResult[StreamEventsSchema]:
+    async def get_live_streams_events(self, access_token: str) -> ParseResult[StreamEventsSchema]:
         """Fetch and parse every ACTIVE room together with its sales.
 
         One query returns live rooms and the products sold in them, so a
@@ -163,5 +78,22 @@ class TiltStreamGraphQLScraper(LoggedMixin):
         json_body = await self._get_response(
             access_token=access_token,
             query=ACTIVE_STREAMS_EVENTS_QUERY,
+        )
+        return self._stream_parser.parse_stream_events(json_body=json_body)
+
+    async def get_completed_stream_events(
+            self, access_token: str,
+            stream_ids: list[str]
+    ) -> ParseResult[StreamEventsSchema]:
+        """Fetch and parse the sold products of the given room ids.
+
+        Args:
+            access_token: Bearer token used for the request.
+            stream_ids: Room id or list of ids sent as ``roomIds``.
+        """
+        json_body = await self._get_response(
+            access_token=access_token,
+            query=COMPLETED_STREAMS_EVENTS_QUERY,
+            variables={"roomIds": stream_ids},
         )
         return self._stream_parser.parse_stream_events(json_body=json_body)

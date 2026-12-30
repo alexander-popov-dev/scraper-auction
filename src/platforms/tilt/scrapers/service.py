@@ -34,25 +34,25 @@ class TiltStreamCoreService:
         parsed_streams = await self._stream_scraper.get_live_streams(access_token=access_token.token)
         return parsed_streams
 
-    async def get_stream_events(self, stream_ids: list[str]) -> ParseResult[StreamEventsSchema]:
+    async def get_completed_stream_events(self, stream_ids: list[str]) -> ParseResult[StreamEventsSchema]:
         """Return the sold products of the given rooms.
 
         Args:
             stream_ids: Room id (or list of ids) passed to the GraphQL query.
         """
         access_token = await self._get_access_token()
-        parsed_events = await self._stream_scraper.get_stream_events(
+        parsed_events = await self._stream_scraper.get_completed_stream_events(
             access_token=access_token.token,
             stream_ids=stream_ids
         )
         return parsed_events
 
-    async def get_live_streams_with_events(self) -> ParseResult[StreamEventsSchema]:
+    async def get_live_streams_events(self) -> ParseResult[StreamEventsSchema]:
         """Return every ACTIVE room together with the products sold in it.
 
         One query covers live and ended rooms' sales, so a single run
         records both states.
         """
         access_token = await self._get_access_token()
-        parsed_streams = await self._stream_scraper.get_live_streams_with_events(access_token=access_token.token)
+        parsed_streams = await self._stream_scraper.get_live_streams_events(access_token=access_token.token)
         return parsed_streams
